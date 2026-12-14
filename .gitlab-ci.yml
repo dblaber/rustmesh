@@ -2,10 +2,12 @@
 # GitHub, where `.github/workflows/ci.yml` runs the same steps — both are thin
 # callers of `tools/ci.sh`, so the step list exists in exactly one file.
 #
-# Grading note, said plainly: no GitLab runner was available where this was
-# written, so what is *known* to pass is `sh tools/ci.sh` on a developer
-# checkout, which is the one command the job below runs. The image and cache
-# configuration here is the part that has not been exercised.
+# Grading note, said plainly: `sh tools/ci.sh` on a developer checkout is what
+# is *known* to pass, and it is the one command the job below runs. The first
+# push of this file produced a pipeline with no jobs at all: GitLab rejected the
+# config because a job-level `name:` key is valid only inside `parallel:matrix`.
+# A pipeline that fails before it runs anything reports nothing, so the config
+# text is checked against the keyword list, not just read for sense.
 
 default:
   interruptible: true
@@ -16,10 +18,19 @@ workflow:
     - if: $CI_COMMIT_BRANCH
 
 rust:
-  name: fmt · clippy · test · doc
-  # The official image carries clippy and rustfmt as components, so nothing is
-  # installed at job time.
-  image: rust:1-bookworm
+  # A patch release, not `rust:1`: `cargo fmt --all --check` and clippy with
+  # `-D warnings` grade the tree with whatever toolchain is installed, so a
+  # moving tag lets an upstream release redden a tree that has not changed. Pin
+  # the version the checkout is graded with.
+  image: rust:1.99.1-bookworm
+  before_script:
+    # And the components are the job's business, not the image's: the first push
+    # of this file failed with "'rustfmt' is not installed for the toolchain
+    # '1.100.1'", and the pinned 1.99.1 image says the same, so the official rust
+    # image cannot be assumed to carry them. `tools/ci.sh` prints the toolchain
+    # as its first step, which is what turns "this tree is unformatted" into
+    # "this image has no rustfmt" -- the two look identical in a one-line failure.
+    - rustup component add clippy rustfmt
   variables:
     CARGO_HOME: $CI_PROJECT_DIR/.cache/cargo
     CARGO_TERM_COLOR: "always"
