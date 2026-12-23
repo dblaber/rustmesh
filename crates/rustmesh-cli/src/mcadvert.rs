@@ -38,6 +38,7 @@ const WITH_VALUE: &[&str] = &[
     "--echo-seconds",
     "--lat",
     "--lon",
+    "--path-hash-size",
 ];
 
 const USAGE: &str = "\
@@ -50,6 +51,9 @@ usage: rmesh mc-advert [flags]
   --chat             advertise as a chat node instead of a repeater
   --timestamp <unix> advert timestamp            (default: now; must strictly
                      increase per identity or peers drop it as a replay)
+  --path-hash-size <n>  flood-path hash size this advert declares (1..=3,
+                     default: 3) — relays stamp this many bytes per hop;
+                     1 is shipped firmware's default
   --freq <hz> --sf <n> --bw <khz> --cr <n>       (default: 910525000/7/62/5,
                      the MeshCore US/Canada standard preset)
   --preamble <n> --sync-word <hex> --ldro <on|off|auto>
@@ -98,8 +102,23 @@ pub fn run() -> Result<()> {
     };
     let data = identity::advert_data_at(&name, repeater, latlon)
         .with_context(|| format!("{name:?} has no usable name characters for an advert"))?;
+    let path_hash_size: u8 = match a.flag("--path-hash-size") {
+        Some(s) => s
+            .parse()
+            .with_context(|| format!("--path-hash-size must be 1, 2 or 3\n{USAGE}"))?,
+        None => 3,
+    };
+    anyhow::ensure!(
+        (1..=3).contains(&path_hash_size),
+        "--path-hash-size must be 1, 2 or 3 (got {path_hash_size})"
+    );
     let blob = keys.advert(ts, &data);
-    let frame = rustmesh_meshcore::build_flood_frame(rustmesh_meshcore::PT_ADVERT, &blob);
+    let frame = rustmesh_meshcore::build_flood_frame_sized(
+        rustmesh_meshcore::PT_ADVERT,
+        &blob,
+        path_hash_size,
+    )
+    .with_context(|| format!("--path-hash-size {path_hash_size} is outside 1..=3"))?;
 
     // Self-check before spending airtime: a wrong message layout is not a
     // warning on our side, it is a silent "forged signature" drop on theirs.

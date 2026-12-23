@@ -13,7 +13,7 @@
 //! MC frame on the air from the bench.
 
 use anyhow::{Context, Result};
-use rustmesh_meshcore::{build_flood_frame, channel};
+use rustmesh_meshcore::channel;
 use rustmesh_radio::{airtime_of, open_radio, slot_line, tx_frame};
 
 use crate::args::{self, Proto, RADIO_FLAGS};
@@ -26,6 +26,7 @@ const WITH_VALUE: &[&str] = &[
     "--count",
     "--gap-ms",
     "--echo-seconds",
+    "--path-hash-size",
 ];
 
 const USAGE: &str = "\
@@ -35,6 +36,9 @@ usage: rmesh mc-send [flags] <text...>
                      (default: rustrepeater — the software's own name, so pass
                      the name you want peers to see attached to it)
   --count <n>        frames to send, unique timestamps (default: 2)
+  --path-hash-size <n>  flood-path hash size this send declares (1..=3,
+                        default: 3) — relays stamp this many bytes per hop;
+                        1 is shipped firmware's default
   --gap-ms <n>       gap between frames                  (default: 500)
   --freq <hz> --sf <n> --bw <khz> --cr <n>       (default: 910525000/7/62/5,
                                                    the MeshCore US/Canada standard preset)
@@ -57,6 +61,16 @@ pub fn run() -> Result<()> {
     if text.is_empty() {
         anyhow::bail!("nothing to send — pass the message text\n{USAGE}");
     }
+    let path_hash_size: u8 = match a.flag("--path-hash-size") {
+        Some(s) => s
+            .parse()
+            .with_context(|| format!("--path-hash-size must be 1, 2 or 3\n{USAGE}"))?,
+        None => 3,
+    };
+    anyhow::ensure!(
+        (1..=3).contains(&path_hash_size),
+        "--path-hash-size must be 1, 2 or 3 (got {path_hash_size})"
+    );
     let secret_s = a
         .flag("--mc-secret")
         .with_context(|| format!("--mc-secret is required\n{USAGE}"))?;
@@ -89,7 +103,12 @@ pub fn run() -> Result<()> {
     let mut sent: Vec<u8> = Vec::new();
     for i in 0..count {
         let payload = channel::build_group_txt(&secret, &sender, &text, now + i);
-        let frame = build_flood_frame(rustmesh_meshcore::PT_GRP_TXT, &payload);
+        let frame = rustmesh_meshcore::build_flood_frame_sized(
+            rustmesh_meshcore::PT_GRP_TXT,
+            &payload,
+            path_hash_size,
+        )
+        .with_context(|| format!("--path-hash-size {path_hash_size} is outside 1..=3"))?;
         let airtime = airtime_of(&spec, frame.len());
         println!(
             "  GRP_TXT hash={:02X} ts={} len={} airtime={airtime:?}",
