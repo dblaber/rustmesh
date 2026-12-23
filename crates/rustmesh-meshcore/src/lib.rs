@@ -474,13 +474,31 @@ fn hash_with_trace_path_len(
 }
 
 /// Encode a flood-routed MeshCore air frame (initial sender TX: empty
-/// path, payload ver 1). Mirrors `Packet::writeTo` with `path_len = 0`.
+/// path, payload ver 1). Mirrors `Packet::writeTo` with `path_len = 0`:
+/// a 1-byte hash size, the shipped firmware default (`PATH_HASH_SIZE 1`,
+/// `Mesh::sendFlood`'s `path_hash_size = 1` default).
 pub fn build_flood_frame(payload_type: u8, payload: &[u8]) -> Vec<u8> {
+    build_flood_frame_sized(payload_type, payload, 1).expect("1 is always a valid path hash size")
+}
+
+/// [`build_flood_frame`] with the originator's hash size declared in the
+/// `path_len` byte: `((hash_size - 1) << 6) | 0` — zero entries, but the
+/// size every relay behind us stamps with. Firmware's `sendFlood` takes
+/// this as `path_hash_size` (the companion's `hash_mode` + 1, 1..=3), and
+/// `routeRecvPacket` preserves it verbatim, so an originator that declares
+/// 3 bytes gets 3-byte stamps from every repeater and one that declares 1
+/// gets 1-byte stamps: the size is chosen here, once, and never changed
+/// downstream. Returns `None` for a size outside 1..=3 (mode 3 is reserved
+/// for future use, `Packet::isValidPathLen`).
+pub fn build_flood_frame_sized(payload_type: u8, payload: &[u8], hash_size: u8) -> Option<Vec<u8>> {
+    if !(1..=3).contains(&hash_size) {
+        return None;
+    }
     let mut out = Vec::with_capacity(2 + payload.len());
     out.push((payload_type << 2) | ROUTE_FLOOD);
-    out.push(0x00); // path_len: 0 hashes, size-1 field = 0
+    out.push((hash_size - 1) << 6); // path_len: 0 entries, size declared
     out.extend_from_slice(payload);
-    out
+    Some(out)
 }
 
 /// A **transport-scoped** flood: the same payload, with `[high][low][high][low]`
@@ -2117,7 +2135,8 @@ pub mod relay {
     mod tests {
         use super::*;
         use crate::{
-            build_flood_frame, packet_hash, PT_GRP_TXT, PT_TXT_MSG, ROUTE_DIRECT, ROUTE_FLOOD,
+            build_flood_frame, build_flood_frame_sized, packet_hash, PT_GRP_TXT, PT_TXT_MSG,
+            ROUTE_DIRECT, ROUTE_FLOOD,
         };
 
         fn unhex(s: &str) -> Vec<u8> {
@@ -2306,6 +2325,27 @@ pub mod relay {
             assert_eq!(f.path, &[0x34, 0xAA, 0xA1, 0xB2]);
             assert_eq!(f.path_hash_size, 2);
             assert_eq!(f.path_hops(), 2);
+        }
+
+        #[test]
+        fn an_originator_declares_its_hash_size_and_relays_keep_it() {
+            // The originator writes only the size bits — no entries yet.
+            let raw = build_flood_frame_sized(PT_GRP_TXT, b"hello", 3).unwrap();
+            assert_eq!(raw[1], 0x80, "size 3, count 0");
+            let f = Frame::parse(&raw).unwrap();
+            assert_eq!(f.path_hash_size, 3);
+            assert_eq!(f.path_hops(), 0);
+            // The first relay stamps three bytes and the size bits survive.
+            let out = forward_for_relay(&raw, &[0xA1, 0xB2, 0xC3]).unwrap();
+            let f = Frame::parse(&out).unwrap();
+            assert_eq!(f.path, &[0xA1, 0xB2, 0xC3]);
+            assert_eq!(f.path_hash_size, 3);
+            assert_eq!(f.path_hops(), 1);
+            // The 1-byte builder is the same shape at size 1, and sizes
+            // outside 1..=3 (mode 3 is reserved) are refused.
+            assert_eq!(build_flood_frame(PT_GRP_TXT, b"x")[1], 0x00);
+            assert!(build_flood_frame_sized(PT_GRP_TXT, b"x", 0).is_none());
+            assert!(build_flood_frame_sized(PT_GRP_TXT, b"x", 4).is_none());
         }
 
         #[test]
