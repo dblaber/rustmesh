@@ -32,7 +32,7 @@ members = [
 version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://gitlab.com/dblaber/rustmesh"
+repository = "https://gitlab.com/corruptedstack/rustmesh"
 
 [workspace.dependencies]
 rustmesh-ch341 = { path = "crates/rustmesh-ch341" }

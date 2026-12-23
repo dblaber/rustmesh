@@ -51,7 +51,7 @@ rustmesh-spike    the `rspike` binary: a bring-up probe that prints [PASS]/[FAIL
 
 ## Where this repository lives
 
-[https://gitlab.com/dblaber/rustmesh](https://gitlab.com/dblaber/rustmesh) is the **primary**: it is what `Cargo.toml`'s
+[https://gitlab.com/corruptedstack/rustmesh](https://gitlab.com/corruptedstack/rustmesh) is the **primary**: it is what `Cargo.toml`'s
 `repository` names and what the lines above resolve from.
 [https://github.com/dblaber/rustmesh](https://github.com/dblaber/rustmesh) is a read-only mirror, kept for CI and for
 people who live on GitHub. Pin a tag, not a branch: `main` moves,
@@ -63,8 +63,8 @@ Issues and merge requests belong on the primary, which is where they get answere
 
 ```toml
 [dependencies]
-rustmesh-radio = { git = "https://gitlab.com/dblaber/rustmesh", tag = "v0.1.1" }
-rustmesh-meshtastic = { git = "https://gitlab.com/dblaber/rustmesh", tag = "v0.1.1" }
+rustmesh-radio = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.1.1" }
+rustmesh-meshtastic = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.1.1" }
 ```
 
 The crates are also published independently on crates.io:
@@ -79,8 +79,8 @@ packages with binaries, so a bare `--git … --bins` refuses with *multiple pack
 with binaries found*:
 
 ```sh
-cargo install --git https://gitlab.com/dblaber/rustmesh --tag v0.1.1 rustmesh-cli     # rmesh
-cargo install --git https://gitlab.com/dblaber/rustmesh --tag v0.1.1 rustmesh-spike   # rspike
+cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.1.1 rustmesh-cli     # rmesh
+cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.1.1 rustmesh-spike   # rspike
 ```
 
 Both need permission to open the adapter (`1a86:5512` for the MeshToad), which on
@@ -165,7 +165,7 @@ official maker’s page. In the **US**, the board is sold by
 Other **CH341 USB + SX1262** boards and compatible **SX1262 SPI hats** use the
 same drivers, but have not been tested here. `rustmesh-spidev` is implemented and
 selectable, but has not had a hardware bring-up on this bench. If your board does
-not work, please [open an issue](https://gitlab.com/dblaber/rustmesh/-/issues/new) with the board and
+not work, please [open an issue](https://gitlab.com/corruptedstack/rustmesh/-/issues/new) with the board and
 chip, USB VID:PID or SPI pin/control-line map, and the `rspike` or `rmesh` output.
 
 ## Legal and regulatory responsibility
