@@ -6,8 +6,7 @@ repository, and it is the tag the application repository
 are cut by hand on GitLab under the operator's certification; the recipe lives in
 that repository's [`docs/publishing.md`](https://gitlab.com/corruptedstack/rustrepeater/-/blob/main/docs/publishing.md).
 
-A tag is immutable once pushed. A mistake is a new patch release, never a moved
-tag — which is why **v0.2.0 is withdrawn** rather than re-cut (see below).
+A tag is immutable once pushed. A mistake is a new release, never a moved tag.
 
 ## v0.3.0 — 2026-12-23
 
@@ -39,13 +38,6 @@ ingress frame declared, never a local key.
 - The GitLab URLs moved to the `corruptedstack` group. The GitHub mirrors did
   not move: they stay `github.com/dblaber/*`, and they are read-only mirrors of
   GitLab.
-
-### Withdrawn: v0.2.0
-
-v0.2.0 was tagged and pushed on 2026-12-23 **without the operator's
-certification**, and has been withdrawn: the tag is deleted, and its content is
-what v0.3.0 ships. Nothing here changed between the withdrawn tag and this one
-except the version and these notes.
 
 ## v0.1.1 — 2026-12-22
 
