@@ -63,8 +63,8 @@ Issues and merge requests belong on the primary, which is where they get answere
 
 ```toml
 [dependencies]
-rustmesh-radio = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.1.1" }
-rustmesh-meshtastic = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.1.1" }
+rustmesh-radio = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.3.0" }
+rustmesh-meshtastic = { git = "https://gitlab.com/corruptedstack/rustmesh", tag = "v0.3.0" }
 ```
 
 The crates are also published independently on crates.io:
@@ -79,8 +79,8 @@ packages with binaries, so a bare `--git … --bins` refuses with *multiple pack
 with binaries found*:
 
 ```sh
-cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.1.1 rustmesh-cli     # rmesh
-cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.1.1 rustmesh-spike   # rspike
+cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.3.0 rustmesh-cli     # rmesh
+cargo install --git https://gitlab.com/corruptedstack/rustmesh --tag v0.3.0 rustmesh-spike   # rspike
 ```
 
 Both need permission to open the adapter (`1a86:5512` for the MeshToad), which on
