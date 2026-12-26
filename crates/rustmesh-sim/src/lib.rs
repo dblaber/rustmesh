@@ -306,6 +306,30 @@ impl Medium {
         }
     }
 
+    /// Harness hook: set the idle RSSI level at one tuned frequency. This is a
+    /// spectrum-test seam, not a physical propagation model; it lets the sweep
+    /// tests prove frequency association without pretending to measure RF.
+    pub fn set_spectrum_floor(&self, node: usize, freq_hz: u32, dbm: i8) -> bool {
+        match self.lock().get_mut(node) {
+            Some(n) => {
+                n.spectrum_floor.insert(freq_hz, dbm);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Remove a frequency-specific override from [`Self::set_spectrum_floor`].
+    pub fn clear_spectrum_floor(&self, node: usize, freq_hz: u32) -> bool {
+        match self.lock().get_mut(node) {
+            Some(n) => {
+                n.spectrum_floor.remove(&freq_hz);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Harness hook: pretend this clone does not implement `GetRssiInst`, so the
     /// read answers zero bytes in every mode. Fact 7 (GetVersion is absent here)
     /// is the reason this hook exists: the honest failure of an assumed opcode is
@@ -963,5 +987,30 @@ mod tests {
         assert!(air.replug(0), "the harness puts it back");
         assert!(!air.is_pulled(0));
         assert!(r.get_status().is_ok(), "a replugged board answers");
+    }
+
+    #[test]
+    fn experimental_spectral_scan_has_a_bounded_command_contract() {
+        let mut r = radio("spectral-contract", 0, 1.0, &airframe(0x24B4));
+        r.prepare_spectral_scan(902_000_000, 0x0A)
+            .expect("FSK setup");
+        r.upload_spectral_scan_patch().expect("patch upload");
+        r.spectral_scan_start(
+            16,
+            rustmesh_sx1262::SPECTRAL_SCAN_WINDOW_DEFAULT,
+            rustmesh_sx1262::SPECTRAL_SCAN_INTERVAL_DEFAULT,
+        )
+        .expect("start scan");
+        assert_eq!(
+            r.spectral_scan_status().expect("status"),
+            rustmesh_sx1262::SPECTRAL_SCAN_COMPLETED
+        );
+        let bins = r.spectral_scan_result().expect("33 bins");
+        assert_eq!(bins.len(), rustmesh_sx1262::SPECTRAL_SCAN_RESULT_BINS);
+        assert!(
+            bins.iter().any(|v| *v > 0),
+            "sim produced an empty histogram"
+        );
+        r.spectral_scan_abort().expect("abort");
     }
 }

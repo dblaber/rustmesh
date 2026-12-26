@@ -224,6 +224,14 @@ pub(crate) struct Node {
     pub(crate) rssi_inst_absent: bool,
     /// Counts idle-air reads, to pick the next [`NOISE_WOBBLE_DB`] entry.
     noise_step: u32,
+    /// Harness-only frequency-dependent idle levels. This is deliberately not
+    /// a RF model: it lets a test prove that a sweep retuned and associated
+    /// each reading with the frequency it was taken at.
+    pub(crate) spectrum_floor: HashMap<u32, i8>,
+    /// Patched spectral-scan state. The real patch is experimental; the sim
+    /// models only its command/status/result contract.
+    spectral_scan_active: bool,
+    spectral_scan_results: Vec<u16>,
 
     // --- time-based events, resolved on the next bus touch ---
     tx_done: Option<Instant>,
@@ -298,6 +306,9 @@ impl Node {
             noise_floor_dbm: NOISE_FLOOR_DBM,
             rssi_inst_absent: false,
             noise_step: 0,
+            spectrum_floor: HashMap::new(),
+            spectral_scan_active: false,
+            spectral_scan_results: Vec::new(),
             tx_done: None,
             stop_rx_timer_on_preamble: false,
             rx_timeout: None,
@@ -354,6 +365,8 @@ impl Node {
         self.cad_timeout_ticks = 0;
         self.cad_until = None;
         self.cad_rx_broken = false;
+        self.spectral_scan_active = false;
+        self.spectral_scan_results.clear();
         self.tx_done = None;
         self.rx_timeout = None;
         self.stop_rx_timer_on_preamble = false;
@@ -666,6 +679,45 @@ impl Node {
             })
             .collect()
     }
+
+    fn finish_spectral_scan(&mut self) {
+        if !self.spectral_scan_active {
+            return;
+        }
+        self.spectral_scan_active = false;
+        self.regs
+            .insert(REG_SPECTRAL_SCAN_STATUS, SPECTRAL_SCAN_COMPLETED);
+        let floor = self
+            .spectrum_floor
+            .get(&self.freq_hz())
+            .copied()
+            .unwrap_or(self.noise_floor_dbm);
+        // A deterministic, frequency-dependent histogram is enough to test
+        // the driver's 33-bin decode and the daemon's sweep bookkeeping. It is
+        // not a calibrated RF signal model.
+        let base = (i16::from(floor) + 120).clamp(0, 100) as u16;
+        self.spectral_scan_results = (0..SPECTRAL_SCAN_BINS)
+            .map(|i| base + (i as u16) * 3)
+            .collect();
+    }
+
+    fn spectral_scan_bytes(&self, addr: u16, len: usize) -> Option<Vec<u8>> {
+        let start = addr.checked_sub(REG_SPECTRAL_SCAN_RESULT)? as usize;
+        if start >= self.spectral_scan_results.len() * 2 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(len);
+        for i in 0..len {
+            let at = start + i;
+            let word = self.spectral_scan_results.get(at / 2).copied().unwrap_or(0);
+            out.push(if at.is_multiple_of(2) {
+                (word >> 8) as u8
+            } else {
+                word as u8
+            });
+        }
+        Some(out)
+    }
 }
 
 /// Wall-clock speed-up (`[radio.sim] speed`): with 20, a 20 ms airtime takes
@@ -815,6 +867,18 @@ pub(crate) fn command(
                 }
             });
         }
+        OP_SET_SPECTR_SCAN_PARAMS => {
+            return write(nodes, node, |n| {
+                n.spectral_scan_active = true;
+                n.spectral_scan_results.clear();
+                n.regs.insert(REG_SPECTRAL_SCAN_STATUS, 0x0F);
+            });
+        }
+        OP_PRAM_UPDATE => {
+            // The patch upload itself is accepted; the sim does not execute
+            // chip firmware, but it does model the scan command contract.
+            return Vec::new();
+        }
         OP_SET_CAD_PARAMS => {
             let (symbols, exit) = (arg(1), arg(4));
             let ticks = be24(5);
@@ -918,7 +982,11 @@ pub(crate) fn command(
                 None => {
                     let w = NOISE_WOBBLE_DB[(n.noise_step as usize) % NOISE_WOBBLE_DB.len()];
                     n.noise_step = n.noise_step.wrapping_add(1);
-                    n.noise_floor_dbm.saturating_add(w)
+                    n.spectrum_floor
+                        .get(&n.freq_hz())
+                        .copied()
+                        .unwrap_or(n.noise_floor_dbm)
+                        .saturating_add(w)
                 }
             };
             // Same encoding as `RssiPkt`: the chip reports -dBm * 2.
@@ -928,9 +996,18 @@ pub(crate) fn command(
         OP_GET_VERSION => vec![0; 4],
         OP_READ_REGISTER => {
             let addr = be16(1);
-            nodes
-                .get(node)
-                .map_or_else(|| vec![0; read_len], |n| n.reg_read(addr, read_len))
+            nodes.get_mut(node).map_or_else(
+                || vec![0; read_len],
+                |n| {
+                    if addr == REG_SPECTRAL_SCAN_STATUS {
+                        n.finish_spectral_scan();
+                    }
+                    if let Some(bytes) = n.spectral_scan_bytes(addr, read_len) {
+                        return bytes;
+                    }
+                    n.reg_read(addr, read_len)
+                },
+            )
         }
         OP_READ_BUFFER => {
             let off = arg(1) as usize;

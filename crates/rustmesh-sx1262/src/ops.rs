@@ -27,6 +27,32 @@ pub const OP_SET_PACKET_PARAMS: u8 = 0x8C;
 /// CAD_RX: without it an 8-symbol RX timeout aborts a real frame mid-air.
 pub const OP_SET_TIMER_ON_PREAMBLE: u8 = 0x9F;
 pub const OP_SET_REGULATOR_MODE: u8 = 0x96;
+/// Experimental spectral-scan commands from RadioLib/Semtech. These are not
+/// part of the documented packet interface and require the volatile patch in
+/// `patch_scan`; keep them behind an explicit opt-in.
+pub const OP_PRAM_UPDATE: u8 = 0xD9;
+pub const OP_SET_SPECTR_SCAN_PARAMS: u8 = 0x9B;
+
+pub const REG_PATCH_UPDATE_ENABLE: u16 = 0x0610;
+pub const REG_PATCH_MEMORY_BASE: u16 = 0x8000;
+pub const REG_SPECTRAL_SCAN_RESULT: u16 = 0x0401;
+pub const REG_SPECTRAL_SCAN_STATUS: u16 = 0x07CD;
+pub const REG_RSSI_AVG_WINDOW: u16 = 0x089B;
+pub const REG_RX_GAIN: u16 = 0x08AC;
+pub const REG_GFSK_SYNC_WORD: u16 = 0x06C0;
+pub const REG_CRC_INITIAL_MSB: u16 = 0x06BC;
+pub const REG_CRC_POLYNOMIAL_MSB: u16 = 0x06BE;
+
+pub const SPECTRAL_SCAN_BINS: usize = 33;
+pub const SPECTRAL_SCAN_NONE: u8 = 0x00;
+pub const SPECTRAL_SCAN_ONGOING: u8 = 0x0F;
+pub const SPECTRAL_SCAN_ABORTED: u8 = 0xF0;
+pub const SPECTRAL_SCAN_COMPLETED: u8 = 0xFF;
+pub const SPECTRAL_SCAN_WINDOW_DEFAULT: u8 = 0x05 << 2;
+pub const SPECTRAL_SCAN_INTERVAL_7_68_US: u8 = 10;
+pub const SPECTRAL_SCAN_INTERVAL_8_20_US: u8 = 11;
+pub const SPECTRAL_SCAN_INTERVAL_DEFAULT: u8 = SPECTRAL_SCAN_INTERVAL_8_20_US;
+pub const SPECTRAL_SCAN_INTERVAL_8_68_US: u8 = 12;
 
 /// GetStatus chip-mode field (`status & 0x70`, §1.3-3 — the field is *not*
 /// `status >> 5`), named the way `rspike` prints it.

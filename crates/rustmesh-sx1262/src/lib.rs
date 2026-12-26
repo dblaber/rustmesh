@@ -11,10 +11,17 @@
 
 pub mod bus;
 pub mod ops;
+/// Experimental RadioLib/Semtech spectral-scan support. The patch is volatile
+/// and must be uploaded after every power cycle; see `patch_scan` for its
+/// origin and licence.
+pub mod patch_scan;
 pub mod radio;
+pub mod spectrum;
 
 pub use bus::{BusError, LoraBus, Pin};
 pub use ops::*;
+pub use patch_scan::SX126X_PATCH_SCAN;
 pub use radio::{
     rssi_inst_plausible, CadStart, Error, HeaderType, LoRaParams, PacketType, Result, Sx1262,
 };
+pub use spectrum::SPECTRAL_SCAN_RESULT_BINS;

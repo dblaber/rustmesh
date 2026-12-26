@@ -171,7 +171,7 @@ impl<B: LoraBus> Sx1262<B> {
         self.cmd(OP_SET_TX, &[0x00, 0x00, 0x00])
     }
 
-    fn cmd(&mut self, opcode: u8, args: &[u8]) -> Result<()> {
+    pub(crate) fn cmd(&mut self, opcode: u8, args: &[u8]) -> Result<()> {
         self.wait_busy()?;
         let mut buf = Vec::with_capacity(1 + args.len());
         buf.push(opcode);
@@ -180,7 +180,7 @@ impl<B: LoraBus> Sx1262<B> {
         Ok(())
     }
 
-    fn cmd_read(&mut self, opcode: u8, addr: &[u8], len: usize) -> Result<Vec<u8>> {
+    pub(crate) fn cmd_read(&mut self, opcode: u8, addr: &[u8], len: usize) -> Result<Vec<u8>> {
         self.wait_busy()?;
         let mut buf = Vec::with_capacity(1 + addr.len());
         buf.push(opcode);
