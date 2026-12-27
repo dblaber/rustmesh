@@ -8,6 +8,22 @@ that repository's [`docs/publishing.md`](https://gitlab.com/corruptedstack/rustr
 
 A tag is immutable once pushed. A mistake is a new release, never a moved tag.
 
+## v0.5.0 — 2026-12-27
+
+### Experimental SX1262 spectral-scan support
+
+- `rustmesh-sx1262` adds the explicit, opt-in spectral-scan command path:
+  FSK modem preparation, the volatile 386-word patch upload, scan start/abort,
+  status polling and decoding of the 33 power bins. The values are counts, not
+  calibrated dBm or frequency bins, and the patch must be uploaded again after
+  a reset or power cycle.
+- `rustmesh-sim` models the command/status/result contract and provides
+  frequency-specific idle-level hooks for sweep tests. This is a test seam,
+  not a physical RF model.
+- The Semtech/RadioLib notices are retained in `NOTICE.md` and
+  `patch_scan.rs`. Real-RF validation is still required before trusting this
+  experimental path; normal LoRa relay operation is unchanged.
+
 ## v0.3.0 — 2026-12-23
 
 ### MeshCore floods declare a path hash size
